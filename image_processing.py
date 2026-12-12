@@ -25,7 +25,8 @@ def create_jpeg(source, destination_folder, max_side=2560, quality=80):
         raise ValueError('Der Zielordner ist nicht verfügbar.')
 
     with Image.open(source) as original:
-        if original.format != 'JPEG':
+        # MPO contains JPEG images; use its first frame, as the preview does.
+        if original.format not in ('JPEG', 'MPO'):
             raise ValueError('Die Datei ist kein unterstütztes JPEG.')
         image = ImageOps.exif_transpose(original)
         image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)

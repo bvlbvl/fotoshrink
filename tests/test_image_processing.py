@@ -8,6 +8,21 @@ from image_processing import create_jpeg
 
 
 class ImageProcessingTests(unittest.TestCase):
+    def test_mpo_jpeg_exports_first_image(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'photo.jpg'
+            Image.new('RGB', (40, 20), 'red').save(
+                source, format='MPO', save_all=True,
+                append_images=[Image.new('RGB', (40, 20), 'blue')])
+            before = source.read_bytes()
+            output = create_jpeg(source, root, 20)
+            self.assertEqual(source.read_bytes(), before)
+            with Image.open(output) as image:
+                self.assertEqual(image.format, 'JPEG')
+                self.assertEqual(image.size, (20, 10))
+                self.assertGreater(image.getpixel((0, 0))[0], 200)
+
     def test_orientation_resize_metadata_and_collision(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
