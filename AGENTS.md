@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-- `fotoshrink.py` contains the Tkinter desktop interface, review state, settings persistence, and Pillow-based JPEG preview.
+- `fotoshrink.py` contains the Tkinter interface and review state. `data_store.py` contains profile storage; `image_processing.py` contains the JPEG processing foundation.
 - `tests/test_fotoshrink.py` contains the automated `unittest` suite.
 - `SPEC.md` defines the full application requirements; `MEILENSTEINE.md` describes the implementation milestones. `prototype.html` is the visual reference for the review screen.
 - `README.md` documents installation and usage; `requirements.txt` lists runtime dependencies.
@@ -34,4 +34,4 @@ The available Git history does not establish a consistent commit convention. Use
 
 ## Configuration & Safety
 
-Settings are stored in `%LOCALAPPDATA%\Fotoshrink\einstellungen.json`; never commit personal paths or photos. The current review and discard actions are simulations. Preserve clear simulation labels and do not introduce real photo mutations without implementing the corresponding safeguards in `SPEC.md`.
+Profiles are stored in `%LOCALAPPDATA%\Fotoshrink\profile.json`; never commit personal paths or photos. Review and discard actions modify real files. Preserve the safeguards in `SPEC.md` and test file operations with temporary directories.

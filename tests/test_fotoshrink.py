@@ -54,6 +54,17 @@ class ReviewTests(unittest.TestCase):
             (root / 'sub' / 'Foto1.jpg').touch()
             self.assertEqual([p.name for p in find_photos(root)], ['Foto2.jpeg', 'Foto10.JPG'])
 
+    def test_recursive_search_excludes_destination_subtrees(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ('Fotos', 'Ausgabe', 'Ausgabe/nested', 'Auffang'):
+                (root / name).mkdir()
+            for name in ('Fotos/Foto10.jpg', 'Fotos/Foto2.jpg', 'Ausgabe/a.jpg',
+                         'Ausgabe/nested/b.jpg', 'Auffang/c.jpg'):
+                (root / name).touch()
+            photos = find_photos(root, True, [root / 'Ausgabe', root / 'Auffang'])
+            self.assertEqual([p.name for p in photos], ['Foto2.jpg', 'Foto10.jpg'])
+
     def test_selection_and_progress_are_per_photo(self):
         state = ReviewState([Path('a.jpg'), Path('b.jpg')])
         self.assertFalse(state.confirm())
