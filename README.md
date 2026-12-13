@@ -2,6 +2,10 @@
 
 Fotoshrink sichtet lokale JPEG-Fotos, verteilt verkleinerte Kopien und verschiebt aussortierte Originale in einen Auffangordner. Die Anwendung verarbeitet Dateien tatsächlich; die Originale bleiben beim Verteilen unverändert.
 
+## Ansicht
+
+![Fotoshrink in der Standardansicht](assets/standard_view.png)
+
 ## Start unter Windows
 
 Python 3.10 oder neuer mit Tkinter installieren und im Projektordner in PowerShell ausführen:
