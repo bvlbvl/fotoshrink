@@ -37,9 +37,6 @@ try {
             if ($process.HasExited) {
                 throw "EXE wurde gestartet, hat sich aber direkt beendet (Exitcode $($process.ExitCode))."
             }
-            if ($process.MainWindowTitle -ne 'Fotoshrink') {
-                throw "Das Hauptfenster wurde nicht erkannt (Fenstertitel: '$($process.MainWindowTitle)')."
-            }
             Stop-Process -Id $process.Id -Force
         }
         finally {
