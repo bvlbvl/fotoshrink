@@ -18,6 +18,32 @@ py -m venv .venv
 
 Tkinter ist normalerweise in der Windows-Python-Installation enthalten. Pillow übernimmt die JPEG-Vorschau und EXIF-Ausrichtung. Keine Cloud oder Anmeldung nötig.
 
+## Windows-Download
+
+Die eigenständige Windows-x64-Version gibt es unter [GitHub Releases](https://github.com/bvlbvl/fotoshrink/releases). Lade `Fotoshrink-v<VERSION>-Windows-x64.exe` aus dem gewünschten Release herunter und starte die Datei per Doppelklick. Python muss dafür nicht installiert sein.
+
+## Build und Veröffentlichung
+
+Für einen lokalen Windows-x64-Build Python 3.13 installieren und in PowerShell ausführen:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m pip install -r requirements-build.txt
+.\build.ps1
+```
+
+Das Skript führt die Tests aus, baut `dist\Fotoshrink.exe` und prüft den Programmstart mit einem temporären `%LOCALAPPDATA%`. In GitHub Actions lässt sich derselbe Build über **Actions → Windows release → Run workflow** starten; die EXE steht anschließend als Workflow-Artefakt bereit. Zum Veröffentlichen einer neuen Version den geprüften Commit auf `main` pushen und danach einen Versions-Tag erstellen und pushen:
+
+```powershell
+git switch main
+git pull --ff-only
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Ein erfolgreicher Tag-Build erstellt den passenden GitHub Release und hängt die EXE an. Für weitere Versionen `v0.1.0` durch die neue Versionsnummer ersetzen.
+
 ## Bedienung
 
 Über „Einstellungen“ Quellordner, Ziel-Aliase und -Ordner, Buchstabentasten, Auffangordner, Auflösung und JPEG-Qualität festlegen. Anfangs sind drei Ziele vorhanden; weitere lassen sich hinzufügen und vorhandene entfernen. Die Bestätigung ist standardmäßig auf die Leertaste gelegt und kann auf Enter umgestellt werden. „+ Profil“ erstellt ein weiteres benanntes Profil; über die Auswahl in der Kopfzeile kann gewechselt werden. Einstellungen, Zuordnungen und letztes Profil liegen in `%LOCALAPPDATA%\Fotoshrink\profile.json`. Bisherige Einstellungen aus `einstellungen.json` werden beim ersten Start übernommen.

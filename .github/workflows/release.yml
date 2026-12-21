@@ -1,0 +1,78 @@
+name: Windows release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Create environment and install dependencies
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python -m pip install -r requirements.txt
+          .\.venv\Scripts\python -m pip install -r requirements-build.txt
+
+      - name: Test and build Windows executable
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Name release executable
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: Copy-Item dist\Fotoshrink.exe "dist\Fotoshrink-$env:GITHUB_REF_NAME-Windows-x64.exe"
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Fotoshrink-Windows-x64
+          path: dist/Fotoshrink*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download executable artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: Fotoshrink-Windows-x64
+          path: release-files
+
+      - name: Create release or add missing asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          exe="release-files/Fotoshrink-${TAG_NAME}-Windows-x64.exe"
+          test -s "$exe"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            assets="$(gh release view "$TAG_NAME" --json assets --jq '.assets[].name')"
+            if grep -Fxq "$(basename "$exe")" <<< "$assets"; then
+              echo "Release asset already exists; preserving the published file."
+            else
+              gh release upload "$TAG_NAME" "$exe"
+            fi
+          else
+            gh release create "$TAG_NAME" "$exe" --verify-tag --title "Fotoshrink $TAG_NAME" --generate-notes
+          fi
