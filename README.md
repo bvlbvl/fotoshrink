@@ -22,6 +22,8 @@ Tkinter ist normalerweise in der Windows-Python-Installation enthalten. Pillow �
 
 Die eigenständige Windows-x64-Version gibt es unter [GitHub Releases](https://github.com/bvlbvl/fotoshrink/releases). Lade `Fotoshrink-v<VERSION>-Windows-x64.exe` aus dem gewünschten Release herunter und starte die Datei per Doppelklick. Python muss dafür nicht installiert sein.
 
+Eine Schritt-für-Schritt-Anleitung auf Russisch steht in [ANLEITUNG_RU.md](ANLEITUNG_RU.md).
+
 ## Build und Veröffentlichung
 
 Für einen lokalen Windows-x64-Build Python 3.13 installieren und in PowerShell ausführen:
