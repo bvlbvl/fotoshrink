@@ -42,6 +42,34 @@ def find_photos(folder, recursive=False, exclusions=()):
     return sorted(photos, key=key)
 
 
+def discarded_sources_in_folder(folder, operations, recursive=False, exclusions=()):
+    """Return discarded source paths that belong to the currently reviewed folder."""
+    root = Path(folder).resolve()
+    excluded = {Path(path).resolve() for path in exclusions if path}
+    discarded = set()
+    for operation in operations.values():
+        if operation.get('type') != 'discard':
+            continue
+        phase = operation.get('phase')
+        if phase not in {'discarded', 'partial', 'source_removed'} and not (
+                phase == 'removing' and not Path(operation.get('source', '')).exists()):
+            continue
+        source_value = operation.get('source')
+        if not source_value:
+            continue
+        source = Path(source_value).resolve()
+        try:
+            relative = source.relative_to(root)
+        except ValueError:
+            continue
+        if not recursive and len(relative.parts) != 1:
+            continue
+        if any(source == item or item in source.parents for item in excluded):
+            continue
+        discarded.add(source)
+    return discarded
+
+
 def load_photo(path):
     with Image.open(path) as image:
         image = ImageOps.exif_transpose(image)
@@ -173,6 +201,7 @@ class App(tk.Tk):
         self.profile_name = 'Standard'
         self.store = None
         self.history = []
+        self.skipped_paths_by_folder = {}
         self.startup_error = ''
         try:
             data = load_settings(settings_path())
@@ -621,6 +650,9 @@ class App(tk.Tk):
             return
         selected = self.state_data.selected
         selected.remove(key) if key in selected else selected.add(key)
+        if len(self.targets) == 1 and key in selected:
+            self.confirm()
+            return
         self.refresh()
 
     def confirm(self):
@@ -679,8 +711,14 @@ class App(tk.Tk):
         except (OSError, ValueError, ChangedFileError) as exc:
             self.status.config(text=f'Rückgängig fehlgeschlagen: {exc}')
 
-    def move(self, delta):
+    def move(self, delta, count_as_skipped=False):
         if self.state_data.photos:
+            old_index = self.state_data.index
+            new_index = max(0, min(len(self.state_data.photos) - 1, old_index + delta))
+            if count_as_skipped and new_index != old_index:
+                folder = Path(self.source).resolve()
+                skipped = self.skipped_paths_by_folder.setdefault(folder, set())
+                skipped.add(self.state_data.photos[old_index].resolve())
             self.state_data.move(delta)
             self.show_current()
 
@@ -693,29 +731,35 @@ class App(tk.Tk):
             missing = any(not Path(item['path']).is_file() for item in record['outputs'].values())
         marker = '' if not total else (' !' if missing else ' ✓' if state.photos[state.index] in state.records else ' ○')
         self.position.config(text=f'{state.index + 1 if total else 0} / {total}{marker}')
-        completed = 0
+        completed_paths = set()
         if self.store:
             service = Distribution(self.store)
             for path in state.photos:
                 outputs = service.record(self.profile_name, path)['outputs']
                 if outputs and all(Path(item['path']).is_file() for item in outputs.values()):
-                    completed += 1
-        deleted = 0
+                    completed_paths.add(path.resolve())
+        deleted_paths = set()
         if self.store:
-            deleted = sum(
-                1 for operation in self.store.data.get('operations', {}).values()
-                if operation.get('type') == 'discard'
-                and (
-                    operation.get('phase') in {'discarded', 'partial', 'source_removed'}
-                    or (operation.get('phase') == 'removing'
-                        and not Path(operation.get('source', '')).exists())
-                )
+            deleted_paths = discarded_sources_in_folder(
+                self.source,
+                self.store.data.get('operations', {}),
+                self.recursive,
+                [target['folder'] for target in self.targets] + [self.discard_folder],
             )
-        skipped = max(0, total - completed)
+        deleted = len(deleted_paths)
+        folder_total = total + deleted
+        completed = len(completed_paths)
+        tracked_skips = self.skipped_paths_by_folder.get(Path(self.source).resolve(), set())
+        skipped = sum(
+            1 for path in state.photos
+            if path.resolve() in tracked_skips
+            and path.resolve() not in completed_paths
+            and path.resolve() not in deleted_paths
+        )
         self.progress_label.config(
             text=f'{completed} verteilt\n{deleted} gelöscht\n{skipped} übersprungen'
         )
-        self.progress['value'] = completed / total * 100 if total else 0
+        self.progress['value'] = (completed + deleted + skipped) / folder_total * 100 if folder_total else 0
         for index, button in enumerate(self.target_buttons):
             target = self.targets[index]
             active = target['key'] in state.selected
@@ -742,9 +786,9 @@ class App(tk.Tk):
         elif key == self.discard_key:
             self.discard()
         elif key == 'LEFT':
-            self.move(-1)
+            self.move(-1, count_as_skipped=True)
         elif key == 'RIGHT':
-            self.move(1)
+            self.move(1, count_as_skipped=True)
         elif key in ('0', 'KP_0'):
             self.fit()
         else:

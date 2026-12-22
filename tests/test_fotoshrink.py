@@ -43,7 +43,7 @@ class ReviewTests(unittest.TestCase):
         calls = []
         app = SimpleNamespace(targets=[{'key': 'F'}], confirm_key='SPACE', discard_key='D',
                               toggle=lambda key: calls.append(key), confirm=lambda: calls.append('confirm'),
-                              discard=lambda: calls.append('discard'), move=lambda step: calls.append(step),
+                              discard=lambda: calls.append('discard'), move=lambda step, **kwargs: calls.append(step),
                               fit=lambda: calls.append('fit'))
         widget = SimpleNamespace(winfo_toplevel=lambda: app)
         for key in ('f', 'Right', 'space', 'd', '0'):
@@ -51,6 +51,24 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(calls, ['F', 1, 'confirm', 'discard', 'fit'])
         App.keypress(app, SimpleNamespace(widget=widget, state=0x4, keysym='f'))
         self.assertEqual(len(calls), 5)
+
+    def test_single_target_shortcut_confirms_immediately(self):
+        app = SimpleNamespace(targets=[{'key': 'F'}], confirm_key='SPACE', discard_key='D',
+                              state_data=ReviewState([Path('photo.jpg')]), refresh=Mock(), confirm=Mock())
+        app.toggle = MethodType(App.toggle, app)
+        widget = SimpleNamespace(winfo_toplevel=lambda: app)
+        App.keypress(app, SimpleNamespace(widget=widget, state=0, keysym='f'))
+        self.assertEqual(app.state_data.selected, {'F'})
+        app.confirm.assert_called_once_with()
+
+    def test_multiple_target_shortcut_still_waits_for_confirmation(self):
+        app = SimpleNamespace(targets=[{'key': 'F'}, {'key': 'R'}], confirm_key='SPACE', discard_key='D',
+                              state_data=ReviewState([Path('photo.jpg')]), refresh=Mock(), confirm=Mock())
+        app.toggle = MethodType(App.toggle, app)
+        widget = SimpleNamespace(winfo_toplevel=lambda: app)
+        App.keypress(app, SimpleNamespace(widget=widget, state=0, keysym='f'))
+        self.assertEqual(app.state_data.selected, {'F'})
+        app.confirm.assert_not_called()
 
     def test_settings_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
