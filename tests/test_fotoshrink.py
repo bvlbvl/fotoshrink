@@ -1,12 +1,44 @@
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
+from types import MethodType, SimpleNamespace
+from unittest.mock import Mock
 from PIL import Image
+from data_store import DataStore
 from fotoshrink import App, ReviewState, find_photos, load_photo, validate_settings, save_settings, load_settings
 
 
 class ReviewTests(unittest.TestCase):
+    def test_consecutive_discards_advance_to_next_photo(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, trash = root / 'source', root / 'trash'
+            source.mkdir()
+            trash.mkdir()
+            photos = [source / f'photo{i}.jpg' for i in range(1, 7)]
+            for photo in photos:
+                Image.new('RGB', (40, 20)).save(photo)
+            store = DataStore(root / 'data.json')
+            store.save_profile('Test', {})
+            app = SimpleNamespace(source=str(source), discard_folder=str(trash),
+                                  store=store, profile_name='Test', targets=[], recursive=False,
+                                  history=[], status=Mock(), show_current=Mock(), allow_changed=Mock(),
+                                  confirm_key='SPACE', discard_key='D')
+            for method in ('open_source', 'sync_records', 'discard', 'move'):
+                setattr(app, method, MethodType(getattr(App, method), app))
+            app.open_source(app.source)
+            app.move(1)
+            widget = SimpleNamespace(winfo_toplevel=lambda: app)
+            event = SimpleNamespace(widget=widget, state=0, keysym='d')
+            for current, following in zip(photos[1:], photos[2:] + photos[:1]):
+                self.assertEqual(app.state_data.photos[app.state_data.index], current)
+                App.keypress(app, event)
+                self.assertFalse(current.exists())
+                self.assertEqual(app.state_data.photos[app.state_data.index], following)
+            App.keypress(app, event)
+            self.assertEqual(app.state_data.photos, [])
+            self.assertEqual(app.state_data.index, 0)
+
     def test_keyboard_with_numlock_and_control(self):
         calls = []
         app = SimpleNamespace(targets=[{'key': 'F'}], confirm_key='SPACE', discard_key='D',

@@ -496,7 +496,7 @@ class App(tk.Tk):
             operation_id, operation = prepare_discard(self.store, source, self.discard_folder)
             self.history.append(('discard', operation_id, source))
             errors = finish_discard(self.store, operation_id, self.allow_changed)
-            self.open_source(self.source)
+            self.open_source(self.source, start_index=self.state_data.index)
             if errors:
                 self.status.config(text='Teilweise aussortiert: ' + '; '.join(errors))
             else:
@@ -508,7 +508,7 @@ class App(tk.Tk):
         return messagebox.askyesno('Veränderte Datei',
                                    f'Die Datei wurde außerhalb von Fotoshrink verändert:\n{path}\n\nTrotzdem entfernen?', parent=self)
 
-    def open_source(self, folder):
+    def open_source(self, folder, start_index=None):
         if not folder:
             self.state_data = ReviewState([])
             self.show_current()
@@ -523,11 +523,14 @@ class App(tk.Tk):
             return
         self.state_data = ReviewState(photos)
         self.sync_records()
-        for index, path in enumerate(photos):
-            record = Distribution(self.store).record(self.profile_name, path) if self.store else {'outputs': {}}
-            if path not in self.state_data.records or any(not Path(item['path']).is_file() for item in record['outputs'].values()):
-                self.state_data.index = index
-                break
+        if start_index is not None:
+            self.state_data.index = start_index
+        else:
+            for index, path in enumerate(photos):
+                record = Distribution(self.store).record(self.profile_name, path) if self.store else {'outputs': {}}
+                if path not in self.state_data.records or any(not Path(item['path']).is_file() for item in record['outputs'].values()):
+                    self.state_data.index = index
+                    break
         self.state_data.move(0)
         self.status.config(text=f'{len(photos)} JPEG-Dateien gefunden.')
         self.show_current()
