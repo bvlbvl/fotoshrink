@@ -328,7 +328,7 @@ class App(tk.Tk):
         self.other_profiles = self.label(stage, '', fg=MUTED, anchor='w')
         self.other_profiles.pack(fill='x')
         self.label(side, 'DEIN FORTSCHRITT', bg=PANEL, fg=GREEN, font=('Segoe UI', 10, 'bold')).pack(anchor='w')
-        self.progress_label = self.label(side, '0 von 0 simuliert', bg=PANEL, font=('Segoe UI', 14, 'bold'))
+        self.progress_label = self.label(side, '0 verteilt\n0 gelöscht\n0 übersprungen', bg=PANEL, font=('Segoe UI', 14, 'bold'), justify='left')
         self.progress_label.pack(anchor='w', pady=(8, 4))
         self.progress = ttk.Progressbar(side, maximum=100)
         self.progress.pack(fill='x', pady=8)
@@ -700,7 +700,21 @@ class App(tk.Tk):
                 outputs = service.record(self.profile_name, path)['outputs']
                 if outputs and all(Path(item['path']).is_file() for item in outputs.values()):
                     completed += 1
-        self.progress_label.config(text=f'{completed} von {total} verteilt')
+        deleted = 0
+        if self.store:
+            deleted = sum(
+                1 for operation in self.store.data.get('operations', {}).values()
+                if operation.get('type') == 'discard'
+                and (
+                    operation.get('phase') in {'discarded', 'partial', 'source_removed'}
+                    or (operation.get('phase') == 'removing'
+                        and not Path(operation.get('source', '')).exists())
+                )
+            )
+        skipped = max(0, total - completed)
+        self.progress_label.config(
+            text=f'{completed} verteilt\n{deleted} gelöscht\n{skipped} übersprungen'
+        )
         self.progress['value'] = completed / total * 100 if total else 0
         for index, button in enumerate(self.target_buttons):
             target = self.targets[index]
